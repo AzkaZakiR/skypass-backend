@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plato - ./controllers/TicketController.js</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="">
+  <meta name="author" content="">
+
+  <!--[if lt IE 9]>
+  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+  <![endif]-->
+
+  <link href="../../assets/css/vendor/morris.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/bootstrap.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/font-awesome.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/codemirror.css" rel="stylesheet">
+  <link href="../../assets/css/plato.css" rel="stylesheet">
+  <link href="../../assets/css/plato-file.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="navbar navbar-fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="http://github.com/es-analysis/plato">Plato on Github</a>
+    <ul class="nav navbar-nav">
+      <li>
+        <a href="../../index.html">Report Home</a>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="jumbotron">
+  <div class="container">
+    <h1>./controllers/TicketController.js</h1>
+  </div>
+</div>
+
+<div class="container aggregate-stats">
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Maintainability <a href="http://blogs.msdn.com/b/codeanalysis/archive/2007/11/20/maintainability-index-range-and-meaning.aspx"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="A value between 0 and 100 that represents the relative ease of maintaining the code. A high value means better maintainability." data-original-title="Maintainability Index"  data-container="body"></i></a></h2>
+      <p class="stat">56.48</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Lines of code <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h2>
+      <p class="stat">631</p>
+    </div>
+  </div>
+  <div class="row historical">
+    <div class="col-md-6">
+      <p id="chart_historical_maint" class="chart"></p>
+    </div>
+    <div class="col-md-6">
+      <p id="chart_historical_sloc" class="chart"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Difficulty  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="The difficulty measure is related to the difficulty of the program to write or understand." data-original-title="Difficulty" data-container="body"></i></a></h2>
+      <p class="stat">29.80</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Estimated Errors  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Halstead's delivered bugs is an estimate for the number of errors in the implementation." data-original-title="Delivered Bugs" data-container="body"></i></a></h2>
+      <p class="stat">3.45</p>
+    </div>
+  </div>
+</div>
+
+<div class="container charts">
+  <div class="row">
+    <h2 class="header">Function weight</h2>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h3 class="chart-header">By Complexity <a href="http://en.wikipedia.org/wiki/Cyclomatic_complexity"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="This metric counts the number of distinct paths through a block of code. Lower values are better." data-original-title="Cyclomatic Complexity" data-container="body"></i></a></h3>
+      <div id="fn-by-complexity" class="stat"></div>
+    </div>
+    <div class="col-md-6">
+      <h3 class="chart-header">By SLOC  <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h3>
+      <div id="fn-by-sloc" class="stat"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <textarea id="file-source" class="col-md-12">const {
+  Ticket,
+  Booking,
+  Flight,
+  Airport,
+  Airline,
+  Passenger,
+  Seat,
+  User,
+} = require(&quot;../models&quot;); // Adjust the path to your models folder
+const ApiError = require(&quot;../utils/apiError&quot;);
+const { v4: uuidv4 } = require(&quot;uuid&quot;);
+const fs = require(&quot;fs&quot;);
+const playwright = require(&quot;playwright&quot;);
+const path = require(&quot;path&quot;);
+const { mailSender, printTicket } = require(&quot;../utils/mailSender&quot;);
+
+const createTicket = async (req, res, next) =&gt; {
+  try {
+    const {
+      ticket_code,
+      flight_id,
+      seat_id,
+      passenger_id,
+      booking_id,
+      seat_number,
+      passenger_name,
+      TERMINAL,
+      ticket_status,
+    } = req.body;
+    const ticket_id = uuidv4();
+
+    const newTicket = await Ticket.create({
+      ticket_id,
+      ticket_code,
+      flight_id,
+      seat_id,
+      passenger_id,
+      booking_id,
+      seat_number,
+      passenger_name,
+      TERMINAL,
+      ticket_status,
+    });
+
+    res.status(201).json({
+      is_success: true,
+      code: 200,
+      data: {
+        newTicket,
+      },
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const getAllTickets = async (req, res, next) =&gt; {
+  try {
+    const tickets = await Ticket.findAll();
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: {
+        tickets,
+      },
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const deleteBooking = async (req, res, next) =&gt; {
+  try {
+    const { id } = req.params;
+
+    const booking = await Booking.findOne({ where: { booking_id: id } });
+
+    if (!booking) {
+      return res.status(404).json({ error: &quot;booking not found&quot; });
+    }
+
+    await booking.destroy();
+
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: {},
+      message: &quot;Successfully deleted booking&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const getTicketById = async (req, res, next) =&gt; {
+  try {
+    const { id } = req.params;
+    const ticket = await Ticket.findOne({ where: { ticket_id: id } });
+
+    if (!ticket) {
+      return next(
+        new ApiError(`Ticket with ID: ${req.params.id} not found`, 404)
+      );
+    }
+
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: {
+        ticket,
+      },
+      message: &quot;Success get Ticket by Id&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const updateTicket = async (req, res, next) =&gt; {
+  const {
+    ticket_code,
+    flight_id,
+    seat_id,
+    passenger_id,
+    booking_id,
+    seat_number,
+    passenger_name,
+    TERMINAL,
+    ticket_status,
+  } = req.body;
+
+  try {
+    const ticket = await Ticket.findByPk(req.params.id);
+
+    if (!ticket) {
+      return next(
+        new ApiError(`Ticket with ID ${req.params.id} not found`, 404)
+      );
+    }
+
+    await Ticket.update(
+      {
+        ticket_code,
+        flight_id,
+        seat_id,
+        passenger_id,
+        booking_id,
+        seat_number,
+        passenger_name,
+        TERMINAL,
+        ticket_status,
+      },
+      {
+        where: {
+          ticket_id: req.params.id,
+        },
+      }
+    );
+
+    const updatedTicket = await Ticket.findByPk(req.params.id);
+
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: { updatedTicket },
+      message: &quot;Successfully updated ticket&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const deleteTicket = async (req, res, next) =&gt; {
+  try {
+    const { id } = req.params;
+
+    const ticket = await Ticket.findOne({ where: { ticket_id: id } });
+
+    if (!ticket) {
+      return res.status(404).json({ error: &quot;Ticket not found&quot; });
+    }
+
+    await ticket.destroy();
+
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: {},
+      message: &quot;Successfully deleted Ticket&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 400));
+  }
+};
+
+const sentTicket = async (req, res, next) =&gt; {
+  try {
+    let { email } = req.body;
+    const { id } = req.params;
+    const { user_id } = req.user;
+
+    const user = await User.findOne({ where: { user_id: user_id } });
+    if (!email) {
+      email = user.email;
+    }
+    const path = await generateTicket(id, email, next);
+    const mailResponse = await printTicket(
+      email,
+      &quot;Your Ticket &quot;,
+      `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+          &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot;&gt;
+          &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+          &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Ini adalah Tiket anda untuk penerbangan {nanti diisi} untuk akun dengan email ${email}.&lt;/h2&gt;
+          &lt;h2 style=&quot;color: #333; font-size: 1.rem; margin-bottom: 20px;&quot;&gt;Jika anda tidak merasa melakukan request ini mohon abaikan email ini.&lt;/h2&gt;
+        &lt;/div&gt;
+        `,
+      path
+    );
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: {},
+      message: &quot;Ticket sent successfully, please check your email&quot;,
+    });
+  } catch (error) {
+    console.log(error.message);
+    // await transaction.rollback();
+    return next(new ApiError(&quot;failed to sent OTP&quot;, 400));
+  }
+};
+const generateTicket = async (id, email, next) =&gt; {
+  try {
+    // const { email } = req.body;
+    // const { id } = req.params;
+
+    const bookingData = await Booking.findOne({
+      attributes: { exclude: [&quot;updatedAt&quot;] },
+      where: { booking_id: id },
+      include: [
+        {
+          model: Flight,
+          attributes: {
+            exclude: [
+              &quot;airline_id&quot;,
+              &quot;plane_type&quot;,
+              &quot;seats_available&quot;,
+              &quot;is_promo&quot;,
+              &quot;is_available&quot;,
+              &quot;createdAt&quot;,
+              &quot;updatedAt&quot;,
+            ],
+          },
+          include: [
+            {
+              model: Airport,
+              as: &quot;departingAirport&quot;,
+              attributes: [&quot;city&quot;, &quot;iata_code&quot;],
+            },
+            {
+              model: Airport,
+              as: &quot;arrivingAirport&quot;,
+              attributes: [&quot;city&quot;, &quot;iata_code&quot;],
+            },
+            {
+              model: Airline,
+            },
+          ],
+        },
+        {
+          model: Ticket,
+          attributes: [
+            &quot;seat_number&quot;,
+            &quot;passenger_name&quot;,
+            &quot;ticket_code&quot;,
+            &quot;ticket_buyer&quot;,
+            &quot;ticket_code&quot;,
+            &quot;seat_number&quot;,
+            &quot;booking_id&quot;,
+          ],
+          include: [
+            {
+              model: Seat,
+              attributes: [&quot;seat_class&quot;, &#039;seat_number&#039;],
+            },
+            {
+              model: Passenger,
+              attributes: [
+                &quot;first_name&quot;,
+                &quot;last_name&quot;,
+                &quot;passenger_id&quot;,
+                &quot;passenger_type&quot;,
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    // const [year, month, day] = bookingData.Flight.departure_date.split(&quot;-&quot;);
+    // const dateObj = new Date(year, month - 1, day);
+    // const dayOfWeek = dateObj.getDay();
+    // const weekdays = [
+    //   &quot;Sunday&quot;,
+    //   &quot;Monday&quot;,
+    //   &quot;Tuesday&quot;,
+    //   &quot;Wednesday&quot;,
+    //   &quot;Thursday&quot;,
+    //   &quot;Friday&quot;,
+    //   &quot;Saturday&quot;,
+    // ];
+    // const reversedDate = `${day}-${month}-${year}`;
+    // const dayName = weekdays[dayOfWeek];
+
+    const hours = Math.floor(bookingData.Flight.flight_duration / 60);
+    const minutes = bookingData.Flight.flight_duration % 60;
+
+    const formattedDuration = `${hours} hours ${minutes} minute`;
+
+    const formatDate = (dateString) =&gt; {
+      const options = {
+        weekday: &quot;long&quot;,
+        year: &quot;numeric&quot;,
+        month: &quot;long&quot;,
+        day: &quot;numeric&quot;,
+      };
+      return new Date(dateString).toLocaleDateString(&quot;en-US&quot;, options);
+    };
+
+    const capitalizeFirst = (string) =&gt; {
+      return string.charAt(0).toUpperCase() + string.slice(1);
+    };
+
+    let ticketDetailsHtml = bookingData.Tickets.map(
+      (ticket, index) =&gt; `
+    &lt;div class=&quot;bg-white border-2 border-purple-500 rounded-lg shadow-md p-8 mt-4&quot;&gt;
+      &lt;div class=&quot;grid grid-cols-1 md:grid-cols-3 gap-3&quot;&gt;
+       &lt;div class=&quot;bg-white rounded-lg p-4&quot;&gt;
+          &lt;div class=&quot;flex flex-col justify-center items-center&quot;&gt;
+            &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold mb-4&quot;&gt;Passenger&lt;/span&gt;&lt;/p&gt;
+          &lt;div class=&quot;mt-6 &quot;&gt; &lt;p class=&quot;text-gray-600&quot;&gt;${ticket.passenger_name}&lt;/p&gt;&lt;/div&gt;
+         &lt;/div&gt;
+       &lt;/div&gt;
+
+        &lt;div class=&quot;bg-white rounded-lg p-4&quot;&gt;
+          &lt;div class=&quot;flex flex-col justify-center items-center&quot;&gt;
+            &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold mb-4&quot;&gt;Seat&lt;/span&gt;&lt;/p&gt;
+              &lt;div class=&quot;mt-6 &quot;&gt; &lt;p class=&quot;text-gray-600&quot;&gt;${ticket.Seat.seat_number}&lt;/p&gt;&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;div class=&quot;bg-white rounded-lg p-4&quot;&gt;
+          &lt;div class=&quot;flex flex-col justify-center items-center&quot;&gt;
+            &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold mb-4&quot;&gt;Ticket&lt;/span&gt;&lt;/p&gt;
+              &lt;div class=&quot;mt-6 &quot;&gt; &lt;p class=&quot;text-gray-600&quot;&gt;${ticket.ticket_code}&lt;/p&gt;&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+       
+  `
+    ).join(&quot;&quot;);
+
+    //   // Generate HTML for each ticket
+    //   ticketsHtml += `
+    //     &lt;div class=&quot;bg-white rounded-lg shadow-md p-12 mt-4&quot;&gt;
+    //       &lt;div class=&quot;grid grid-cols-1 md:grid-cols-3 gap-3&quot;&gt;
+    //         &lt;div class=&quot;flex justify-center items-center rounded-lg p-4&quot;&gt;
+    //           &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold&quot;&gt;#${
+    //             index + 1
+    //           }&lt;/span&gt;&lt;/p&gt;
+    //         &lt;/div&gt;
+
+    //         &lt;div class=&quot;bg-white rounded-lg p-4&quot;&gt;
+    //           &lt;div class=&quot;flex flex-col justify-center items-center&quot;&gt;
+    //             &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold&quot;&gt;Traveller&lt;/span&gt;&lt;/p&gt;
+    //             &lt;p class=&quot;text-gray-600&quot;&gt;${ticket.passenger_name}&lt;/p&gt;
+    //           &lt;/div&gt;
+    //         &lt;/div&gt;
+
+    //         &lt;div class=&quot;bg-white rounded-lg p-4&quot;&gt;
+    //           &lt;div class=&quot;flex flex-col justify-center items-center&quot;&gt;
+    //             &lt;p class=&quot;text-gray-600&quot;&gt;&lt;span class=&quot;font-bold&quot;&gt;Ticket&lt;/span&gt;&lt;/p&gt;
+    //             &lt;p class=&quot;text-gray-600&quot;&gt;${ticket.ticket_code}&lt;/p&gt;
+    //           &lt;/div&gt;
+    //         &lt;/div&gt;
+    //       &lt;/div&gt;
+    //     &lt;/div&gt;
+    //   `;
+    // });
+
+    // const totalCostFormatted = new Intl.NumberFormat(&#039;id-ID&#039;, { style: &#039;currency&#039;, currency: &#039;IDR&#039; }).format(transactionData.totalcost);
+    // const bookedSeatsObject = JSON.parse(transactionData.booked_seat);
+    // const bookedSeats = Object.keys(bookedSeatsObject);
+    const htmlContent = `
+ &lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+  &lt;head&gt;
+    &lt;meta charset=&quot;UTF-8&quot; /&gt;
+    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot; /&gt;
+    &lt;title&gt;SkyPass Ticket&lt;/title&gt;
+    &lt;link
+      href=&quot;https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css&quot;
+      rel=&quot;stylesheet&quot;
+    /&gt;
+    &lt;style&gt;
+      @media print {
+        @page {
+          margin: 0;
+        }
+        body {
+          margin: 1.5cm;
+        }
+      }
+      body {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    &lt;/style&gt;
+  &lt;/head&gt;
+
+  &lt;body class=&quot;bg-gray-100&quot;&gt;
+    &lt;div class=&quot;mx-auto p-6&quot;&gt;
+      &lt;div
+        class=&quot;flex justify-between items-center border-b-2 border-purple-500 pb-4 mb-2&quot;
+      &gt;
+        &lt;div class=&quot;flex items-center&quot;&gt;
+          &lt;img
+            src=&quot;https://kelompok3-frontend-final-project.vercel.app/skypass_logo.png&quot;
+            alt=&quot;Logo&quot;
+            class=&quot;h-12&quot;
+          /&gt;
+          &lt;h1 class=&quot;text-3xl font-bold text-purple-700&quot;&gt;SkyPass&lt;/h1&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;text-right&quot;&gt;
+          &lt;p class=&quot;text-sm text-gray-600&quot;&gt;
+            Booking ID:
+            &lt;span class=&quot;font-semibold&quot;&gt;${bookingData.booking_id}&lt;/span&gt;
+          &lt;/p&gt;
+          &lt;p class=&quot;text-sm text-gray-600&quot;&gt;
+            Date: &lt;span class=&quot;font-semibold&quot;&gt;${formatDate(
+      bookingData.booking_date
+    )}&lt;/span&gt;
+          &lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;flex justify-between items-center mb-6&quot;&gt;
+        &lt;div&gt;
+          &lt;h2 class=&quot;text-2xl font-semibold text-purple-700&quot;&gt;Booking Code&lt;/h2&gt;
+          &lt;p class=&quot;text-xl font-semibold text-gray-800&quot;&gt;
+            ${bookingData.booking_code}
+          &lt;/p&gt;
+        &lt;/div&gt;
+        &lt;div&gt;
+          &lt;svg class=&quot;h-16 w-300&quot; id=&quot;barcode&quot;&gt;&lt;/svg&gt;
+          &lt;!-- &lt;img
+            src=&quot;https://via.placeholder.com/150x50.png?text=Barcode&quot;
+            alt=&quot;Barcode&quot;
+            class=&quot;h-16&quot;
+          /&gt; --&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;!-- Flight Detail --&gt;
+      &lt;h2 class=&quot;text-2xl font-semibold text-purple-700 mb-2&quot;&gt;Flight Details&lt;/h2&gt;
+      &lt;div
+        class=&quot;bg-gray-100 border-2 border-purple-300 rounded-lg shadow-md p-6 flex items-center justify-between space-x-2 gap-5&quot;
+      &gt;
+        &lt;div class=&quot;flex flex-col items-center&quot;&gt;
+          &lt;img
+            src=&quot;https://kelompok3-frontend-final-project.vercel.app/logoplane.svg&quot;
+            alt=&quot;SkyPass&quot;
+            class=&quot;w-20 h-20 mb-2&quot;
+          /&gt;
+          &lt;p class=&quot;font-bold&quot;&gt;${bookingData.Flight.Airline.airline_name}&lt;/p&gt;
+          &lt;p class=&quot;text-md text-gray-600&quot;&gt;${bookingData.Flight.flight_code}&lt;/p&gt;
+        &lt;/div&gt;
+
+        &lt;div class=&quot;flex-1&quot;&gt;
+          &lt;h5 class=&quot;text-lg font-bold&quot;&gt;
+            ${bookingData.Flight.departure_time.slice(0, 5)}
+          &lt;/h5&gt;
+          &lt;h5 class=&quot;text-lg font-bold&quot;&gt;
+           ${bookingData.Flight.departingAirport.city} (${bookingData.Flight.departingAirport.iata_code
+      })
+          &lt;/h5&gt;
+          &lt;p class=&quot;text-gray-600&quot;&gt;${formatDate(
+        bookingData.Flight.departure_date
+      )}&lt;/p&gt;
+          &lt;p class=&quot;text-gray-600&quot;&gt;${bookingData.Flight.departure_airport}&lt;/p&gt;
+        &lt;/div&gt;
+
+        &lt;div class=&quot;flex-1 flex items-center justify-center&quot;&gt;
+          &lt;div class=&quot;flex flex-col items-center text-center&quot;&gt;
+           &lt;h5 class=&quot;text-lg font-bold mb-8&quot;&gt;
+           To
+          &lt;/h5&gt;
+            &lt;img
+              src=&quot;https://st3.depositphotos.com/1032749/14425/v/450/depositphotos_144254023-stock-illustration-time-flat-icon.jpg&quot;
+              alt=&quot;Clock&quot;
+              class=&quot;w-5 h-5 mb-2&quot;
+            /&gt;
+            &lt;p class=&quot;text-gray-600&quot;&gt;${formattedDuration}&lt;/p&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+
+        &lt;div class=&quot;flex-1&quot;&gt;
+          &lt;h5 class=&quot;text-lg font-bold&quot;&gt;
+            ${bookingData.Flight.arrival_time.slice(0, 5)}
+          &lt;/h5&gt;
+          &lt;h5 class=&quot;text-lg font-bold&quot;&gt;
+            ${bookingData.Flight.arrivingAirport.city} (${bookingData.Flight.arrivingAirport.iata_code
+      })
+          &lt;/h5&gt;
+          &lt;p class=&quot;text-gray-600&quot;&gt;
+            ${formatDate(bookingData.Flight.arrival_date)}
+          &lt;/p&gt;
+          &lt;p class=&quot;text-gray-600&quot;&gt;${bookingData.Flight.arrival_airport}&lt;/p&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div
+        class=&quot;bg-purple-500 rounded-lg shadow-md p-3 flex justify-center items-center&quot;
+      &gt;
+        &lt;h1 class=&quot;text-white font-bold text-lg&quot;&gt;
+          ${capitalizeFirst(bookingData.Tickets[0].Seat.seat_class)} Class
+        &lt;/h1&gt;
+      &lt;/div&gt;
+      &lt;h2 class=&quot;text-2xl font-semibold text-purple-700 mt-2&quot;&gt;Passenger Details&lt;/h2&gt;
+       ${ticketDetailsHtml}
+
+      &lt;div class=&quot;mt-6 text-center&quot;&gt;
+        &lt;p class=&quot;text-gray-600&quot;&gt;
+          Thank you for choosing SkyPass. We wish you a pleasant journey!
+        &lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;script src=&quot;https://cdn.jsdelivr.net/npm/jsbarcode@3.11.0/dist/JsBarcode.all.min.js&quot;&gt;&lt;/script&gt;
+    &lt;script&gt;
+      JsBarcode(&quot;#barcode&quot;, &quot;${bookingData.booking_code}&quot;, {
+        format: &quot;CODE128&quot;,
+        displayValue: true,
+        fontSize: 18,
+      });
+    &lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;
+
+`;
+
+    const browser = await playwright.chromium.launch();
+    const page = await browser.newPage();
+    await page.setContent(htmlContent);
+    const fileName = `ticket-${bookingData.booking_code}`;
+    const path = `tickets/user/${bookingData.user_id}/${fileName}.pdf`;
+    await page.pdf({ path: path });
+    await browser.close();
+
+    return path;
+  } catch (error) {
+    console.log(error);
+    next(new ApiError(error.message, 400));
+  }
+};
+const downloadTicket = async (req, res, next) =&gt; {
+  try {
+    const filePath = path.join(__dirname, &quot;..&quot;, &quot;E_Ticket.pdf&quot;);
+    let { email } = req.body;
+    const { id } = req.params;
+    const { user_id } = req.user;
+
+    const user = await User.findOne({ where: { user_id: user_id } });
+    if (!email) {
+      email = user.email;
+    }
+
+    // Generate the ticket and get the file path
+    const ticketFilePath = await generateTicket(id, email, next);
+
+    // Send email with ticket details
+    const mailResponse = await printTicket(
+      email,
+      &quot;Your Ticket&quot;,
+      `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+          &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot;&gt;
+          &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+          &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Ini adalah Tiket anda untuk penerbangan {nanti diisi} untuk akun dengan email ${email}.&lt;/h2&gt;
+          &lt;h2 style=&quot;color: #333; font-size: 1.rem; margin-bottom: 20px;&quot;&gt;Jika anda tidak merasa melakukan request ini mohon abaikan email ini.&lt;/h2&gt;
+        &lt;/div&gt;
+        `,
+      ticketFilePath
+    );
+
+    // Check if the file exists
+    fs.access(ticketFilePath, fs.constants.F_OK, (err) =&gt; {
+      if (err) {
+        console.error(&quot;File not found:&quot;, err);
+        return res.status(404).send(&quot;File not found.&quot;);
+      }
+
+      // Download the file
+      res.download(ticketFilePath, &quot;E_Ticket.pdf&quot;, (err) =&gt; {
+        if (err) {
+          console.error(&quot;Error downloading file:&quot;, err);
+          return res.status(500).send(&quot;Error downloading file.&quot;);
+        }
+
+        // Optionally, delete the file after download if needed
+        // fs.unlink(ticketFilePath, (err) =&gt; {
+        //   if (err) console.error(&quot;Error deleting file:&quot;, err);
+        //   else console.log(&quot;File deleted successfully&quot;);
+        // });
+      });
+    });
+  } catch (err) {
+    console.error(&quot;Error in downloadTicket:&quot;, err);
+    return res.status(500).send(&quot;Internal server error.&quot;);
+  }
+};
+
+module.exports = {
+  createTicket,
+  getAllTickets,
+  getTicketById,
+  updateTicket,
+  deleteTicket,
+  downloadTicket,
+  generateTicket,
+  sentTicket,
+};</textarea>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p>.</p>
+  </div>
+</footer>
+
+<script type="text/html" id="complexity-popover-template">
+  <div class="complexity-notice">
+    Complexity : {{ cyclomatic }} <br>
+    Length : {{ halstead.length }} <br>
+    Difficulty : {{ halstead.difficulty.toFixed(2) }} <br>
+    Est # bugs : {{ halstead.bugs.toFixed(2) }}<br>
+  </div>
+</script>
+
+<script type="text/javascript" src="../../assets/scripts/bundles/core-bundle.js"></script>
+<script type="text/javascript" src="../../assets/scripts/bundles/codemirror.js"></script>
+<script type="text/javascript" src="../../assets/scripts/codemirror.markpopovertext.js"></script>
+<script type="text/javascript" src="report.js"></script>
+<script type="text/javascript" src="report.history.js"></script>
+<script type="text/javascript" src="../../assets/scripts/plato-file.js"></script>
+</body>
+</html>

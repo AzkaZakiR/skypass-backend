@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plato - ./controllers/SeatController.js</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="">
+  <meta name="author" content="">
+
+  <!--[if lt IE 9]>
+  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+  <![endif]-->
+
+  <link href="../../assets/css/vendor/morris.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/bootstrap.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/font-awesome.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/codemirror.css" rel="stylesheet">
+  <link href="../../assets/css/plato.css" rel="stylesheet">
+  <link href="../../assets/css/plato-file.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="navbar navbar-fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="http://github.com/es-analysis/plato">Plato on Github</a>
+    <ul class="nav navbar-nav">
+      <li>
+        <a href="../../index.html">Report Home</a>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="jumbotron">
+  <div class="container">
+    <h1>./controllers/SeatController.js</h1>
+  </div>
+</div>
+
+<div class="container aggregate-stats">
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Maintainability <a href="http://blogs.msdn.com/b/codeanalysis/archive/2007/11/20/maintainability-index-range-and-meaning.aspx"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="A value between 0 and 100 that represents the relative ease of maintaining the code. A high value means better maintainability." data-original-title="Maintainability Index"  data-container="body"></i></a></h2>
+      <p class="stat">51.64</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Lines of code <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h2>
+      <p class="stat">266</p>
+    </div>
+  </div>
+  <div class="row historical">
+    <div class="col-md-6">
+      <p id="chart_historical_maint" class="chart"></p>
+    </div>
+    <div class="col-md-6">
+      <p id="chart_historical_sloc" class="chart"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Difficulty  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="The difficulty measure is related to the difficulty of the program to write or understand." data-original-title="Difficulty" data-container="body"></i></a></h2>
+      <p class="stat">46.87</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Estimated Errors  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Halstead's delivered bugs is an estimate for the number of errors in the implementation." data-original-title="Delivered Bugs" data-container="body"></i></a></h2>
+      <p class="stat">2.06</p>
+    </div>
+  </div>
+</div>
+
+<div class="container charts">
+  <div class="row">
+    <h2 class="header">Function weight</h2>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h3 class="chart-header">By Complexity <a href="http://en.wikipedia.org/wiki/Cyclomatic_complexity"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="This metric counts the number of distinct paths through a block of code. Lower values are better." data-original-title="Cyclomatic Complexity" data-container="body"></i></a></h3>
+      <div id="fn-by-complexity" class="stat"></div>
+    </div>
+    <div class="col-md-6">
+      <h3 class="chart-header">By SLOC  <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h3>
+      <div id="fn-by-sloc" class="stat"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <textarea id="file-source" class="col-md-12">const ApiError = require(&quot;../utils/apiError&quot;);
+const uuid = require(&#039;uuid&#039;);
+const { Op } = require(&quot;sequelize&quot;);
+const { Seat, Flight, Price } = require(&#039;../models&#039;);
+
+const getAllSeats = async (req, res, next) =&gt; {
+    try {
+        const {
+            seat_class,
+            seat_number,
+            is_available,
+            flight_id,
+            page,
+            limit,
+        } = req.query;
+
+        const pageNum = parseInt(page) || 1;
+        const limitData = parseInt(limit) || 10;
+        const offset = (pageNum - 1) * limitData;
+
+        const whereClause = {};
+        if (seat_class) whereClause.seat_class = seat_class;
+        if (seat_number) whereClause.seat_number = { [Op.iLike]: `%${seat_number}%` };
+        if (typeof is_available !== &#039;undefined&#039;) whereClause.is_available = is_available === &#039;true&#039;;
+        if (flight_id) whereClause.flight_id = flight_id;
+
+        if (req.query.search) {
+            whereClause[Op.or] = {
+                seat_class: { [Op.like]: `%${req.query.search}%` },
+                seat_number: { [Op.like]: `%${req.query.search}%` },
+                is_available: { [Op.like]: `%${req.query.search}%` },
+                flight_id: { [Op.like]: `%${req.query.search}%` },
+            };
+        }
+        const { count, rows: seats } = await Seat.findAndCountAll({
+            attributes: { exclude: [&#039;createdAt&#039;, &#039;updatedAt&#039;] },
+            where: whereClause,
+            offset,
+            limit: limitData,
+        });
+        seats.sort((a, b) =&gt; {
+            if (a.row !== b.row) {
+                return a.row - b.row;
+            }
+            return a.seat_number.localeCompare(b.seat_number);
+        });
+
+        //seat availaible = /, seaT Number = kosong,
+        seats.forEach(seat =&gt; {
+            seat.is_available = seat.is_available === true ? &#039;A&#039; : &#039;U&#039;;
+        });
+        const totalPages = Math.ceil(count / limitData);
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: {
+                seats,
+                pagination: {
+                    totalData: count,
+                    totalPages,
+                    pageNum,
+                    limitData,
+                }
+            },
+        });
+    } catch (err) {
+        console.log(err);
+        next(new ApiError(err.message, 400));
+    }
+};
+
+const getSeatById = async (req, res, next) =&gt; {
+    try {
+        const seat = await Seat.findByPk(req.params.id);
+
+        //if seat doesnt exist
+        if (!seat) {
+            return next(new ApiError(`Seat with ID: ${req.params.id} not found`, 404));
+        }
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: {
+                seat,
+            },
+        });
+    } catch (err) {
+        next(new ApiError(err.message, 400));
+    }
+};
+
+const updateSeat = async (req, res, next) =&gt; {
+    const {
+        seat_class,
+        seat_number,
+        is_available,
+        flight_id
+    } = req.body;
+
+    try {
+        const seat = await Seat.findByPk(req.params.id);
+
+        //validate if seat not found
+        if (!seat) {
+            return next(new ApiError(`Seat with ID ${req.params.id} not found`, 404));
+        }
+
+        //validate if class invalid name
+        const validSeatClasses = [&quot;economy&quot;, &quot;premium economy&quot;, &quot;business&quot;, &quot;first class&quot;];
+        if (!validSeatClasses.includes(seat_class)) {
+            return next(new ApiError(`Invalid seat class.`, 400));
+        }
+
+        //validate if flight not found
+        const flight = await Flight.findByPk(flight_id);
+
+        if (!flight) {
+            return next(new ApiError(&quot;Flight not found&quot;, 404));
+        }
+
+        // Validate if the seat_class is valid for the given flight_id
+        const price = await Price.findOne({
+            where: {
+                flight_id: flight_id,
+                seat_class: seat_class
+            }
+        });
+
+        if (!price) {
+            return next(new ApiError(`Seat class ${seat_class} is not valid for flight ID ${flight_id}`, 400));
+        }
+
+        await Seat.update(
+            {
+                seat_class,
+                seat_number,
+                is_available,
+                flight_id
+            },
+            {
+                where: {
+                    seat_id: req.params.id,
+                },
+            }
+        );
+        // Retrieve the updated seat data
+        const updatedSeat = await Seat.findByPk(req.params.id);
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: updatedSeat,
+            message: &quot;Seat updated successfully&quot;,
+        });
+    } catch (err) {
+        next(new ApiError(err.message, 400));
+    }
+};
+
+const deleteSeat = async (req, res, next) =&gt; {
+    try {
+        const seat = await Seat.findByPk(req.params.id);
+
+        if (!seat) {
+            next(new ApiError(`Seat with ID ${req.params.id} not found`, 404));
+        }
+
+        await Seat.destroy({
+            where: {
+                seat_id: req.params.id,
+            },
+        });
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: null,
+            message: &quot;Successfully deleted seat&quot;,
+        });
+    } catch (err) {
+        next(new ApiError(err.message, 400));
+    }
+};
+
+const createSeat = async (req, res, next) =&gt; {
+    const {
+        seat_class,
+        seat_number,
+        flight_id
+    } = req.body;
+
+    const seatId = uuid.v4();
+
+    //validate if class invalid name
+    const validSeatClasses = [&quot;Economy&quot;, &quot;Premium Economy&quot;, &quot;Business&quot;, &quot;First Class&quot;];
+    if (!validSeatClasses.includes(seat_class)) {
+        return next(new ApiError(`Invalid seat class.`, 400));
+    }
+
+    //validate if flight not found
+    const flight = await Flight.findByPk(flight_id);
+    if (!flight) {
+        return next(new ApiError(&quot;Flight not found&quot;, 404));
+    }
+
+    // Validate if the seat_class is valid for the given flight_id
+    const price = await Price.findOne({
+        where: {
+            flight_id: flight_id,
+            seat_class: seat_class
+        }
+    });
+
+    if (!price) {
+        return next(new ApiError(`Seat class ${seat_class} is not valid for flight ID ${flight_id}`, 400));
+    }
+
+
+    // Check if a seat with the same combination already exists
+    const existingSeat = await Seat.findOne({
+        where: {
+            seat_class,
+            seat_number,
+            flight_id
+        }
+    });
+
+    if (existingSeat &amp;&amp; existingSeat.seat_id !== req.params.id) {
+        return next(new ApiError(`A seat with the same class, number and flight already exists`, 409));
+    }
+
+
+
+
+    try {
+        const newSeat = await Seat.create({
+            seat_id: seatId,
+            seat_class,
+            seat_number,
+            is_available: true,
+            flight_id
+        });
+
+
+        res.status(201).json({
+            is_success: true,
+            code: 200,
+            data: {
+                newSeat,
+            },
+        });
+    } catch (error) {
+        next(new ApiError(error.message, 500));
+    }
+};
+
+
+module.exports = {
+    getAllSeats,
+    getSeatById,
+    updateSeat,
+    deleteSeat,
+    createSeat,
+};</textarea>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p>.</p>
+  </div>
+</footer>
+
+<script type="text/html" id="complexity-popover-template">
+  <div class="complexity-notice">
+    Complexity : {{ cyclomatic }} <br>
+    Length : {{ halstead.length }} <br>
+    Difficulty : {{ halstead.difficulty.toFixed(2) }} <br>
+    Est # bugs : {{ halstead.bugs.toFixed(2) }}<br>
+  </div>
+</script>
+
+<script type="text/javascript" src="../../assets/scripts/bundles/core-bundle.js"></script>
+<script type="text/javascript" src="../../assets/scripts/bundles/codemirror.js"></script>
+<script type="text/javascript" src="../../assets/scripts/codemirror.markpopovertext.js"></script>
+<script type="text/javascript" src="report.js"></script>
+<script type="text/javascript" src="report.history.js"></script>
+<script type="text/javascript" src="../../assets/scripts/plato-file.js"></script>
+</body>
+</html>

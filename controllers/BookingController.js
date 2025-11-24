@@ -205,8 +205,8 @@ const getUserBooking = async (req, res, next) => {
             }],
             offset,
             limit: limitData,
+            order: [['booking_date', 'DESC']], // Correct format for ordering by booking_date ascending
         });
-        console.log("Jumlah data booking", bookingData.length)
         if (!bookingData || bookingData.length === 0) return next(new apiError("Data booking not found", 404));
         let bookings = bookingData.map(book => ({ ...book.dataValues }));
 
@@ -232,14 +232,15 @@ const getUserBooking = async (req, res, next) => {
                 bookings[i].totalBaby = totalBaby
             }
         }
-        const totalPages = Math.floor((count / 2) / limitData);
+        const totalPages = Math.floor(count / limitData);
 
+        console.log("Jumlah data booking", bookingData.length)
         res.status(200).json({
             is_success: true,
             code: 200,
             data: bookings,
             pagination: {
-                totalData: Math.floor(count / 2),
+                totalData: count,
                 totalPages,
                 pageNum,
                 limitData,

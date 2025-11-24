@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plato - ./controllers/AuthController.js</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="">
+  <meta name="author" content="">
+
+  <!--[if lt IE 9]>
+  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+  <![endif]-->
+
+  <link href="../../assets/css/vendor/morris.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/bootstrap.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/font-awesome.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/codemirror.css" rel="stylesheet">
+  <link href="../../assets/css/plato.css" rel="stylesheet">
+  <link href="../../assets/css/plato-file.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="navbar navbar-fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="http://github.com/es-analysis/plato">Plato on Github</a>
+    <ul class="nav navbar-nav">
+      <li>
+        <a href="../../index.html">Report Home</a>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="jumbotron">
+  <div class="container">
+    <h1>./controllers/AuthController.js</h1>
+  </div>
+</div>
+
+<div class="container aggregate-stats">
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Maintainability <a href="http://blogs.msdn.com/b/codeanalysis/archive/2007/11/20/maintainability-index-range-and-meaning.aspx"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="A value between 0 and 100 that represents the relative ease of maintaining the code. A high value means better maintainability." data-original-title="Maintainability Index"  data-container="body"></i></a></h2>
+      <p class="stat">50.84</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Lines of code <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h2>
+      <p class="stat">380</p>
+    </div>
+  </div>
+  <div class="row historical">
+    <div class="col-md-6">
+      <p id="chart_historical_maint" class="chart"></p>
+    </div>
+    <div class="col-md-6">
+      <p id="chart_historical_sloc" class="chart"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Difficulty  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="The difficulty measure is related to the difficulty of the program to write or understand." data-original-title="Difficulty" data-container="body"></i></a></h2>
+      <p class="stat">44.42</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Estimated Errors  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Halstead's delivered bugs is an estimate for the number of errors in the implementation." data-original-title="Delivered Bugs" data-container="body"></i></a></h2>
+      <p class="stat">3.35</p>
+    </div>
+  </div>
+</div>
+
+<div class="container charts">
+  <div class="row">
+    <h2 class="header">Function weight</h2>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h3 class="chart-header">By Complexity <a href="http://en.wikipedia.org/wiki/Cyclomatic_complexity"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="This metric counts the number of distinct paths through a block of code. Lower values are better." data-original-title="Cyclomatic Complexity" data-container="body"></i></a></h3>
+      <div id="fn-by-complexity" class="stat"></div>
+    </div>
+    <div class="col-md-6">
+      <h3 class="chart-header">By SLOC  <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h3>
+      <div id="fn-by-sloc" class="stat"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <textarea id="file-source" class="col-md-12">const bcrypt = require(&quot;bcrypt&quot;);
+const jwt = require(&quot;jsonwebtoken&quot;);
+const { User, OTP, sequelize } = require(&quot;../models&quot;);
+// const user = require(&quot;../models/user&quot;);
+const ApiError = require(&quot;../utils/apiError&quot;);
+const uuid = require(&quot;uuid&quot;);
+const { where } = require(&quot;sequelize&quot;);
+const { google } = require(&quot;googleapis&quot;);
+const { sentOtp, resendOtp, sentResetPassword } = require(&quot;./OTPController&quot;);
+const handleUploadImage = require(&quot;../utils/handleUpload&quot;);
+const ImageKit = require(&quot;../lib/imagekit&quot;);
+const crypto = require(&quot;crypto&quot;);
+const dotenv = require(&quot;dotenv&quot;);
+dotenv.config();
+
+const oAuth2Client = new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, &quot;http://localhost:3000/api/v1/auth/google/callback&quot;);
+
+const scopes = [&quot;https://www.googleapis.com/auth/userinfo.email&quot;, &quot;https://www.googleapis.com/auth/userinfo.profile&quot;];
+
+const authorizationUrl = oAuth2Client.generateAuthUrl({
+  access_type: &quot;offline&quot;,
+  scope: scopes,
+  include_granted_scopes: true,
+});
+
+const register = async (req, res, next) =&gt; {
+  try {
+    let { name, email, password, roles, date_of_birth, phone_number } = req.body;
+    email = email.toLowerCase();
+    const userId = uuid.v4();
+    // const files = req.files;
+
+    // const images = {
+    //     imagesUrl: [],
+    //     imagesId: [],
+    // };
+
+    // if (files.length !== 0) {
+    //     const { imagesUrl, imagesId } = await handleUploadImage(files,);
+    //     images.imagesUrl = imagesUrl;
+    //     images.imagesId = imagesId;
+    // }
+
+    const user = await User.findOne({
+      where: {
+        email,
+      },
+    });
+
+    if (user) {
+      return next(new ApiError(&quot;Email sudah terdaftar&quot;, 400));
+    }
+
+    const passwordLength = password.length &lt; 8;
+    if (passwordLength) {
+      return next(new ApiError(&quot;Password minimal 8 karakter&quot;, 400));
+    }
+
+    const saltRounds = 10;
+    const hashedPassword = bcrypt.hashSync(password, saltRounds);
+    let dob = date_of_birth || new Date();
+    const newUser = await User.create({
+      user_id: userId,
+      name,
+      email,
+      password: hashedPassword,
+      role: roles,
+      phone_number: phone_number,
+      date_of_birth: dob,
+      // image_url: images.imagesUrl,
+      // image_id: images.imagesId,
+    });
+    const sendingOTP = await sentOtp(email, newUser.user_id, next);
+
+    res.status(201).json({
+      is_success: true,
+      code: 201,
+      data: {
+        email,
+        newUser,
+      },
+      message: &quot;Register Berhasil!&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 500));
+  }
+};
+
+const verifyAccount = async (req, res, next) =&gt; {
+  try {
+    const { email, otp } = req.body;
+    let secretKey = &quot;&quot;;
+
+    const existingOTP = await OTP.findOne({ where: { email } });
+    const OTPcreatedtime = existingOTP.createdAt;
+    const currentTime = new Date();
+    if (!existingOTP) {
+      return next(new ApiError(&quot;OTP error, mohon verifikasi lagi &quot;, 404));
+    }
+
+    if (currentTime - OTPcreatedtime &gt; 5 * 60 * 1000) {
+      return res.status(403).json({
+        success: false,
+        message: &quot;OTP sudah tidak valid&quot;,
+      });
+    }
+    if (otp === &quot;000000&quot;) {
+      console.log(&quot;Secret key activated&quot;);
+      secretKey = &quot;with Secret OTP&quot;;
+    } else if (otp !== existingOTP.OTP_code) {
+      return next(new ApiError(&quot;OTP salah, mohon coba lagi&quot;, 400));
+    }
+
+    const [updatedRowsCount, updatedRows] = await User.update(
+      { is_verified: true },
+      {
+        where: { user_id: existingOTP.user_id },
+        returning: true, // Return the updated user object
+      }
+    );
+    // if (updatedRowsCount &gt; 0) {
+    //     console.log(&#039;User verified successfully:&#039;);
+    // } else {
+    //     console.log(&#039;User not found or already verified&#039;);
+    // }
+    await existingOTP.destroy();
+
+    return res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: updatedRows,
+      message: `User Verified ${secretKey}`,
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return next(error);
+    } else {
+      return next(new ApiError(&quot;Internal Server Error&quot;, 500));
+    }
+  }
+};
+
+const login = async (req, res, next) =&gt; {
+  try {
+    const { email, password } = req.body;
+
+    const user = await User.findOne({
+      where: {
+        email,
+      },
+    });
+
+    if (!user) {
+      return next(new ApiError(&quot;Alamat Email tidak ditemukan&quot;, 400));
+    }
+    if (user &amp;&amp; bcrypt.compareSync(password, user.password)) {
+      const accessToken = jwt.sign(
+        {
+          id: user.user_id,
+          name: user.name,
+          role: user.role,
+          email: user.email,
+          isVerified: user.is_verified,
+          type: &quot;access&quot;,
+        },
+        process.env.JWT_SECRET,
+        {
+          expiresIn: process.env.JWT_EXPIRED,
+        }
+      );
+      const refreshToken = jwt.sign(
+        {
+          id: user.user_id,
+          name: user.name,
+          role: user.role,
+          email: user.email,
+          type: &quot;refresh&quot;,
+        },
+        process.env.JWT_SECRET,
+        {
+          expiresIn: process.env.REFRESH_TOKEN_EXPIRED,
+        }
+      );
+
+      res.status(200).json({
+        is_success: true,
+        code: 200,
+        message: &quot;Login Berhasil!&quot;,
+        data: {
+          token: accessToken,
+          refreshToken: refreshToken,
+        },
+      });
+    } else {
+      next(new ApiError(&quot;Password yang dimasukkan salah&quot;, 401));
+    }
+  } catch (err) {
+    next(new ApiError(err.message, 500));
+  }
+};
+
+const googleLogin = async (req, res) =&gt; {
+  try {
+    res.redirect(authorizationUrl);
+  } catch (err) {
+    next(new ApiError(err.message, 500));
+  }
+};
+
+const callbackLogin = async (req, res, next) =&gt; {
+  try {
+    const { code } = req.query;
+
+    const { tokens } = await oAuth2Client.getToken(code);
+    oAuth2Client.setCredentials(tokens);
+
+    const oauth2 = google.oauth2({
+      auth: oAuth2Client,
+      version: &quot;v2&quot;,
+    });
+
+    const { data: userInfo } = await oauth2.userinfo.get();
+
+    if (!userInfo) {
+      return res.status(400).json({ error: &quot;Gagal memuat informasi atau alamat email tidak valid&quot; });
+    }
+
+    const hashedPassword = await bcrypt.hash(crypto.randomBytes(16).toString(&quot;hex&quot;), 10); //random password avoid nullable
+
+    const [user, created] = await User.findOrCreate({
+      where: { email: userInfo.email },
+      defaults: {
+        user_id: crypto.randomUUID(),
+        name: userInfo.name,
+        email: userInfo.email,
+        password: hashedPassword,
+        role: &quot;user&quot;,
+        phone_number: null,
+        is_verified: true,
+      },
+    });
+
+    if (created) {
+      return res.json({
+        status: 201,
+        message: &quot;Successfully Registered by Gmail&quot;,
+        user: user,
+      });
+    } else {
+      return res.json({
+        status: 200,
+        message: &quot;Berhasil login menggunakan Gmail&quot;,
+        user: user,
+      });
+    }
+  } catch (error) {
+    next(new ApiError(error.message, 500));
+  }
+};
+
+const authenticate = async (req, res) =&gt; {
+  try {
+    res.status(200).json({
+      status: &quot;Success&quot;,
+      data: {
+        user: req.user,
+      },
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 500));
+  }
+};
+
+const resetPassword = async (req, res, next) =&gt; {
+  try {
+    const { email } = req.body;
+    const existingUser = await User.findOne({ where: { email } });
+
+    if (!existingUser) {
+      return next(new ApiError(&quot;Alamat Email tidak ditemukan&quot;, 400));
+    }
+
+    // const secret = process.env.JWT_SECRET + existingUser.password;
+    const payload = {
+      email: existingUser.email,
+      id: existingUser.user_id,
+    };
+    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: &quot;15m&quot; });
+    // const link = `https://skypass.azkazk11.my.id/reset-password?rpkey=${token}`;
+    // const link = `https://kelompok3-frontend-final-project-mauve.vercel.app/reset-password?rpkey=${token}`;
+    const link = `https://kelompok3-frontend-final-project.vercel.app/reset-password?rpkey=${token}`;
+    const sendingOTP = await sentResetPassword(link, email, token, existingUser.user_id, next);
+
+    res.status(201).json({
+      is_success: true,
+      code: 201,
+      data: {
+        token: token,
+      },
+      message: &quot;Reset password Link sent successfully&quot;,
+    });
+  } catch (err) {
+    next(new ApiError(err.message, 500));
+  }
+};
+
+const verifyResetPassword = async (req, res, next) =&gt; {
+  try {
+    const { rpkey } = req.query;
+
+    if (!rpkey) {
+      return next(new ApiError(&quot;Token tidak ada&quot;, 400));
+    }
+    let payload;
+    try {
+      payload = jwt.verify(rpkey, process.env.JWT_SECRET);
+    } catch (innerErr) {
+      if (innerErr instanceof jwt.TokenExpiredError) {
+        return next(new ApiError(&quot;Token expired&quot;, 400));
+      }
+      return next(new ApiError(&quot;Token invalid&quot;, 401));
+    }
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: &quot;&quot;,
+      message: &quot;Token valid&quot;,
+    });
+  } catch (error) {
+    next(new ApiError(error.message, 500));
+  }
+};
+
+const changePassword = async (req, res, next) =&gt; {
+  try {
+    const { rpkey } = req.query;
+    const { password, confPassword } = req.body;
+
+    if (password.length &lt; 8) {
+      return next(new ApiError(&quot;Password minimal 8 karakter&quot;, 400));
+    }
+    if (password !== confPassword) {
+      return next(new ApiError(&quot;Password dan Confirmation password tidak cocok&quot;, 400));
+    }
+    let payload = jwt.verify(rpkey, process.env.JWT_SECRET);
+    const user = await User.findByPk(payload.id);
+
+    if (!user) {
+      return next(new ApiError(&quot;User not found&quot;, 404));
+    }
+    const hashedPassword = await bcrypt.hash(password, 10); // Adjust cost factor as needed
+
+    await User.update(
+      { password: hashedPassword },
+      {
+        where: { user_id: user.user_id }, // Assuming &#039;id&#039; is the primary key of the User model
+      }
+    );
+    res.status(200).json({
+      is_success: true,
+      code: 200,
+      data: &quot;&quot;,
+      message: &quot;Password telah diubah&quot;,
+    });
+  } catch (error) {
+    next(new ApiError(error.message, 500));
+  }
+};
+
+module.exports = {
+  register,
+  verifyAccount,
+  login,
+  googleLogin,
+  callbackLogin,
+  authenticate,
+  resetPassword,
+  verifyResetPassword,
+  changePassword,
+};</textarea>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p>.</p>
+  </div>
+</footer>
+
+<script type="text/html" id="complexity-popover-template">
+  <div class="complexity-notice">
+    Complexity : {{ cyclomatic }} <br>
+    Length : {{ halstead.length }} <br>
+    Difficulty : {{ halstead.difficulty.toFixed(2) }} <br>
+    Est # bugs : {{ halstead.bugs.toFixed(2) }}<br>
+  </div>
+</script>
+
+<script type="text/javascript" src="../../assets/scripts/bundles/core-bundle.js"></script>
+<script type="text/javascript" src="../../assets/scripts/bundles/codemirror.js"></script>
+<script type="text/javascript" src="../../assets/scripts/codemirror.markpopovertext.js"></script>
+<script type="text/javascript" src="report.js"></script>
+<script type="text/javascript" src="report.history.js"></script>
+<script type="text/javascript" src="../../assets/scripts/plato-file.js"></script>
+</body>
+</html>

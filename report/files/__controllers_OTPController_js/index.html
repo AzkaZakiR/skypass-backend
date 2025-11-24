@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plato - ./controllers/OTPController.js</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="">
+  <meta name="author" content="">
+
+  <!--[if lt IE 9]>
+  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+  <![endif]-->
+
+  <link href="../../assets/css/vendor/morris.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/bootstrap.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/font-awesome.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/codemirror.css" rel="stylesheet">
+  <link href="../../assets/css/plato.css" rel="stylesheet">
+  <link href="../../assets/css/plato-file.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="navbar navbar-fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="http://github.com/es-analysis/plato">Plato on Github</a>
+    <ul class="nav navbar-nav">
+      <li>
+        <a href="../../index.html">Report Home</a>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="jumbotron">
+  <div class="container">
+    <h1>./controllers/OTPController.js</h1>
+  </div>
+</div>
+
+<div class="container aggregate-stats">
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Maintainability <a href="http://blogs.msdn.com/b/codeanalysis/archive/2007/11/20/maintainability-index-range-and-meaning.aspx"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="A value between 0 and 100 that represents the relative ease of maintaining the code. A high value means better maintainability." data-original-title="Maintainability Index"  data-container="body"></i></a></h2>
+      <p class="stat">57.76</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Lines of code <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h2>
+      <p class="stat">170</p>
+    </div>
+  </div>
+  <div class="row historical">
+    <div class="col-md-6">
+      <p id="chart_historical_maint" class="chart"></p>
+    </div>
+    <div class="col-md-6">
+      <p id="chart_historical_sloc" class="chart"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Difficulty  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="The difficulty measure is related to the difficulty of the program to write or understand." data-original-title="Difficulty" data-container="body"></i></a></h2>
+      <p class="stat">22.61</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Estimated Errors  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Halstead's delivered bugs is an estimate for the number of errors in the implementation." data-original-title="Delivered Bugs" data-container="body"></i></a></h2>
+      <p class="stat">1.03</p>
+    </div>
+  </div>
+</div>
+
+<div class="container charts">
+  <div class="row">
+    <h2 class="header">Function weight</h2>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h3 class="chart-header">By Complexity <a href="http://en.wikipedia.org/wiki/Cyclomatic_complexity"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="This metric counts the number of distinct paths through a block of code. Lower values are better." data-original-title="Cyclomatic Complexity" data-container="body"></i></a></h3>
+      <div id="fn-by-complexity" class="stat"></div>
+    </div>
+    <div class="col-md-6">
+      <h3 class="chart-header">By SLOC  <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h3>
+      <div id="fn-by-sloc" class="stat"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <textarea id="file-source" class="col-md-12">const { User, OTP, sequelize, reset_password_token } = require(&quot;../models&quot;);
+const ApiError = require(&quot;../utils/apiError&quot;);
+const otpGenerator = require(&quot;otp-generator&quot;);
+const { mailSender, printTicket } = require(&quot;../utils/mailSender&quot;);
+const uuid = require(&#039;uuid&#039;);
+const crypto = require(&#039;crypto&#039;);
+
+
+const sentOtp = async (email, idUser, next) =&gt; {
+    let transaction;
+    try {
+        transaction = await sequelize.transaction();
+        const otp = generateOTP()
+
+        const mailResponse = await mailSender(
+            email,
+            &quot;Verification Email&quot;,
+            `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+  &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot; /&gt;
+  &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+  &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Ini adalah kode OTP untuk email ${email}.&lt;/h2&gt;
+  &lt;h1 style=&quot;font-size: 1.5rem;font-weight: bold;background: #A06ECE;color: white;text-align: center;&quot;&gt;${otp}&lt;/h1&gt;
+  &lt;h5 style=&quot;color: #333; margin-top: 20px;&quot;&gt;perhatian OTP ini hanya valid selama 5 menit sejak email ini dikirim.&lt;/h5&gt;
+  &lt;h5 style=&quot;color: #333;&quot;&gt;Jika ada pertanyaan mohon reply ke email ini&lt;/h5&gt;
+&lt;/div&gt;
+`
+        );
+        const currentTime = new Date();
+
+        const newOTP = await OTP.create({
+            user_id: idUser,
+            email: email,
+            OTP_code: otp,
+            expired_in: currentTime
+        }, { transaction });
+
+        await transaction.commit();
+
+    } catch (error) {
+        await transaction.rollback();
+        return next(new ApiError(&quot;failed to sent OTP&quot;, 400));
+    }
+};
+const resendOtp = async (req, res, next) =&gt; {
+    try {
+        const { email } = req.body;
+        const user = await User.findOne({
+            where: {
+                email,
+            },
+        });
+
+        if (!user) {
+            return next(new ApiError(&quot;User tidak ditemukan, mohon register terlebih dahulu&quot;, 404));
+        }
+        if (user.is_verified === true) {
+            return next(new ApiError(&quot;User sudah diverifikasi&quot;, 404));
+        }
+
+        const existingOTP = await OTP.findOne({ where: { email } })
+        if (existingOTP) {
+            await existingOTP.destroy()
+        }
+
+        const otpId = uuid.v4();
+        const otp = generateOTP();
+        const newOTP = await OTP.create({
+            user_id: user.user_id,
+            email: email,
+            OTP_code: otp,
+            expired_in: new Date()
+        });
+        const mailResponse = await mailSender(
+            email,
+            &quot;Verification Email - OTP&quot;,
+            `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+  &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot; /&gt;
+  &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+  &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Ini adalah kode OTP baru untuk email ${email}.&lt;/h2&gt;
+  &lt;h1 style=&quot;font-size: 1.5rem;font-weight: bold;background: #A06ECE;color: white;text-align: center;&quot;&gt;${otp}&lt;/h1&gt;
+  &lt;h5 style=&quot;color: #333; margin-top: 20px;&quot;&gt;perhatian OTP ini hanya valid selama 5 menit sejak email ini dikirim.&lt;/h5&gt;
+  &lt;h5 style=&quot;color: #333;&quot;&gt;Jika ada pertanyaan mohon reply ke email ini&lt;/h5&gt;
+&lt;/div&gt;
+`
+        );
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: {},
+            message: &quot;OTP resent successfully, please check your email&quot;,
+
+        });
+    } catch (error) {
+        next(new ApiError(&quot;Failed to resend OTP&quot;, 500));
+    }
+};
+const generateOTP = () =&gt; {
+    // return otpGenerator.generate(6, { digits: true, alphabets: false, upperCase: false, specialChars: false });
+    return crypto.randomInt(100000, 999999).toString();
+};
+const sentResetPassword = async (link, email, token, idUser, next) =&gt; {
+    let transaction;
+    try {
+        transaction = await sequelize.transaction();
+
+        const mailResponse = await mailSender(
+            email,
+            &quot;Reset Password&quot;,
+            `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+            &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot;&gt;
+            &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+            &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Server kami menerima permintaan reset password untuk akun dengan email ${email}.&lt;/h2&gt;
+            &lt;h2 style=&quot;color: #333; font-size: 1.rem; margin-bottom: 20px;&quot;&gt;Jika anda tidak merasa melakukan request ini mohon abaikan email ini.&lt;/h2&gt;
+            &lt;p style=&quot;color: #333; margin-bottom: 20px;&quot;&gt;perhatian: link ini hanya valid untuk 15 menit.&lt;/p&gt;
+            &lt;h1 style=&quot;font-weight: bold; background: #A06ECE; hover: #9a5ed1; color: white; text-align: center; padding: 10px; margin-bottom: 20px;&quot;&gt;&lt;a href=${link}&gt;Password Reset Link&lt;/a&gt; &lt;/h1&gt;
+          &lt;/div&gt;
+          `
+        );
+
+        const currentTime = new Date();
+        const fifteenMinutesLater = new Date(currentTime.getTime() + 15 * 60000); // 15 minutes in milliseconds
+
+        const newResetPassword = await reset_password_token.create({
+            user_id: idUser,
+            email: email,
+            token: token,
+            expired_in: fifteenMinutesLater
+        }, { transaction });
+
+        await transaction.commit();
+
+    } catch (error) {
+        console.log(error.message);
+        // await transaction.rollback(); 
+        return next(new ApiError(&quot;failed to sent OTP&quot;, 400));
+    }
+};
+const sentTicket = async (req, res, next) =&gt; {
+    try {
+        const { email } = req.body;
+
+        const mailResponse = await printTicket(
+            email,
+            &quot;Your Ticket &quot;,
+            `&lt;div style=&quot;font-family: Arial, sans-serif; color: #333; background-color: #f7f7f7; padding: 20px;&quot;&gt;
+            &lt;img src=&quot;https://ik.imagekit.io/ib9lfahbz/finalProject/logo%20skypass%202.png?updatedAt=1717246290829&quot; alt=&quot;Logo&quot; style=&quot;max-width: 40%; height: auto; margin-bottom: 20px;&quot;&gt;
+            &lt;h1 style=&quot;color: #333; font-size: 2rem; margin-bottom: 20px;&quot;&gt;Halo&lt;/h1&gt;
+            &lt;h2 style=&quot;color: #333; font-size: 1.5rem; margin-bottom: 20px;&quot;&gt;Server kami menerima permintaan cetak tiket akun dengan email ${email}.&lt;/h2&gt;
+            &lt;h2 style=&quot;color: #333; font-size: 1.rem; margin-bottom: 20px;&quot;&gt;Jika anda tidak merasa melakukan request ini mohon abaikan email ini.&lt;/h2&gt;
+            &lt;p style=&quot;color: #333; margin-bottom: 20px;&quot;&gt;perhatian: link ini hanya valid untuk 15 menit.&lt;/p&gt;
+          &lt;/div&gt;
+          `
+        );
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: {},
+            message: &quot;Ticket sent successfully, please check your email&quot;,
+
+        });
+    } catch (error) {
+        console.log(error.message);
+        // await transaction.rollback(); 
+        return next(new ApiError(&quot;failed to sent OTP&quot;, 400));
+    }
+};
+module.exports = {
+    sentOtp, resendOtp, sentResetPassword, sentTicket
+}</textarea>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p>.</p>
+  </div>
+</footer>
+
+<script type="text/html" id="complexity-popover-template">
+  <div class="complexity-notice">
+    Complexity : {{ cyclomatic }} <br>
+    Length : {{ halstead.length }} <br>
+    Difficulty : {{ halstead.difficulty.toFixed(2) }} <br>
+    Est # bugs : {{ halstead.bugs.toFixed(2) }}<br>
+  </div>
+</script>
+
+<script type="text/javascript" src="../../assets/scripts/bundles/core-bundle.js"></script>
+<script type="text/javascript" src="../../assets/scripts/bundles/codemirror.js"></script>
+<script type="text/javascript" src="../../assets/scripts/codemirror.markpopovertext.js"></script>
+<script type="text/javascript" src="report.js"></script>
+<script type="text/javascript" src="report.history.js"></script>
+<script type="text/javascript" src="../../assets/scripts/plato-file.js"></script>
+</body>
+</html>

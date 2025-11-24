@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plato - ./controllers/BookingController.js</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="">
+  <meta name="author" content="">
+
+  <!--[if lt IE 9]>
+  <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
+  <![endif]-->
+
+  <link href="../../assets/css/vendor/morris.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/bootstrap.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/font-awesome.css" rel="stylesheet">
+  <link href="../../assets/css/vendor/codemirror.css" rel="stylesheet">
+  <link href="../../assets/css/plato.css" rel="stylesheet">
+  <link href="../../assets/css/plato-file.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+<div class="navbar navbar-fixed-top">
+  <div class="container">
+    <a class="navbar-brand" href="http://github.com/es-analysis/plato">Plato on Github</a>
+    <ul class="nav navbar-nav">
+      <li>
+        <a href="../../index.html">Report Home</a>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="jumbotron">
+  <div class="container">
+    <h1>./controllers/BookingController.js</h1>
+  </div>
+</div>
+
+<div class="container aggregate-stats">
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Maintainability <a href="http://blogs.msdn.com/b/codeanalysis/archive/2007/11/20/maintainability-index-range-and-meaning.aspx"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="A value between 0 and 100 that represents the relative ease of maintaining the code. A high value means better maintainability." data-original-title="Maintainability Index"  data-container="body"></i></a></h2>
+      <p class="stat">42.84</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Lines of code <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h2>
+      <p class="stat">483</p>
+    </div>
+  </div>
+  <div class="row historical">
+    <div class="col-md-6">
+      <p id="chart_historical_maint" class="chart"></p>
+    </div>
+    <div class="col-md-6">
+      <p id="chart_historical_sloc" class="chart"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h2 class="header">Difficulty  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="The difficulty measure is related to the difficulty of the program to write or understand." data-original-title="Difficulty" data-container="body"></i></a></h2>
+      <p class="stat">70.39</p>
+    </div>
+    <div class="col-md-6">
+      <h2 class="header">Estimated Errors  <a href="http://en.wikipedia.org/wiki/Halstead_complexity_measures"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Halstead's delivered bugs is an estimate for the number of errors in the implementation." data-original-title="Delivered Bugs" data-container="body"></i></a></h2>
+      <p class="stat">4.70</p>
+    </div>
+  </div>
+</div>
+
+<div class="container charts">
+  <div class="row">
+    <h2 class="header">Function weight</h2>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h3 class="chart-header">By Complexity <a href="http://en.wikipedia.org/wiki/Cyclomatic_complexity"><i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="This metric counts the number of distinct paths through a block of code. Lower values are better." data-original-title="Cyclomatic Complexity" data-container="body"></i></a></h3>
+      <div id="fn-by-complexity" class="stat"></div>
+    </div>
+    <div class="col-md-6">
+      <h3 class="chart-header">By SLOC  <i class="icon icon-info-sign" rel="popover" data-placement="top" data-trigger="hover" data-content="Source Lines of Code / Logical Lines of Code" data-original-title="SLOC/LSLOC" data-container="body"></i></h3>
+      <div id="fn-by-sloc" class="stat"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <textarea id="file-source" class="col-md-12">const apiError = require(&quot;../utils/apiError&quot;);
+const { v4: uuidv4 } = require(&#039;uuid&#039;);
+require(&quot;dotenv&quot;).config();
+const { Flight, User, Price, Booking, Payment, Seat, Ticket, Passenger, Airport, Airline, sequelize } = require(&#039;../models&#039;);
+const midtransClient = require(&#039;midtrans-client&#039;);
+const { UUIDV4, where } = require(&quot;sequelize&quot;);
+const { object } = require(&quot;joi&quot;);
+const { Sequelize, QueryTypes } = require(&#039;sequelize&#039;);
+const ticket = require(&quot;../models/ticket&quot;);
+const { Op } = require(&#039;sequelize&#039;);
+
+let snap = new midtransClient.Snap({
+    // Set to true if you want Production Environment (accept real transaction).
+    isProduction: false,
+    serverKey: process.env.MIDTRANS_SERVER_KEY
+});
+const getBookings = async (req, res, next) =&gt; {
+    try {
+        const {
+            booking_code,
+            user_id,
+            flight_id,
+            payment_id,
+            booking_date,
+            is_round_trip,
+            no_of_ticket,
+            status,
+            total_price,
+            page,
+            limit,
+            search,
+        } = req.query;
+
+        const pageNum = parseInt(page) || 1;
+        const limitData = parseInt(limit) || 10;
+        const offset = (pageNum - 1) * limitData;
+
+        const whereClause = {};
+        if (booking_code) whereClause.booking_code = booking_code;
+        if (user_id) whereClause.user_id = user_id;
+        if (payment_id) whereClause.payment_id = payment_id;
+        if (flight_id) whereClause.flight_id = flight_id;
+        if (booking_date) whereClause.booking_date = booking_date;
+        if (typeof is_round_trip !== &#039;undefined&#039;) whereClause.is_round_trip = is_round_trip === &#039;true&#039;;
+        if (no_of_ticket) whereClause.no_of_ticket = no_of_ticket;
+        if (status) whereClause.status = status
+        if (total_price) whereClause.total_price = { [Op.iLike]: `%${total_price}%` };
+
+        if (search) {
+            whereClause[Op.or] = [
+                { booking_code: { [Op.like]: `%${search}%` } },
+                { user_id: { [Op.like]: `%${search}%` } },
+                { flight_id: { [Op.like]: `%${search}%` } },
+                { payment_id: { [Op.like]: `%${search}%` } },
+                { no_of_ticket: { [Op.like]: `%${search}%` } },
+                { is_round_trip: { [Op.like]: `%${search}%` } },
+                { status: { [Op.like]: `%${search}%` } },
+                { total_price: { [Op.like]: `%${search}%` } }
+            ];
+        }
+
+        const { count, rows: bookings } = await Booking.findAndCountAll({
+            attributes: { exclude: [&#039;createdAt&#039;, &#039;updatedAt&#039;] },
+            where: whereClause,
+            offset,
+            limit: limitData,
+        });
+
+        const totalPages = Math.ceil(count / limitData);
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: {
+                bookings,
+                pagination: {
+                    totalData: count,
+                    totalPages,
+                    pageNum,
+                    limitData,
+                }
+            },
+        });
+    } catch (err) {
+        console.log(err);
+        next(new apiError(err.message, 400));
+    }
+};
+const getAllBooking = async (req, res, next) =&gt; {
+    try {
+        const { search, page, limit } = req.query;
+
+        const whereClause = {};
+        if (search) {
+            whereClause[Op.or] = {
+                booking_code: { [Op.iLike]: `%${search}%` }
+            }
+        }
+        const pageNum = parseInt(page) || 1;
+        const limitData = parseInt(limit) || 10;
+        const offset = (pageNum - 1) * limitData;
+
+
+        const { count, rows: bookings } = await Booking.findAndCountAll({
+            attributes: { exclude: [&#039;createdAt&#039;, &#039;updatedAt&#039;] },
+            where: whereClause,
+            order: [&#039;booking_date&#039;, &#039;ASC&#039;],
+            include: [{
+                model: Flight,
+                attributes: { exclude: [&#039;flight_code&#039;, &#039;airline_id&#039;, &#039;flight_description&#039;, &#039;plane_type&#039;, &#039;seats_available&#039;, &#039;is_promo&#039;, &#039;is_available&#039;, &#039;createdAt&#039;, &#039;updatedAt&#039;] },
+                include: [{
+                    model: Airport,
+                    as: &#039;departingAirport&#039;, // Alias defined in Flight model association
+                    attributes: [&#039;city&#039;] // Specify the attributes you want to include from Airport model
+                }, {
+                    model: Airport,
+                    as: &#039;arrivingAirport&#039;, // Alias defined in Flight model association
+                    attributes: [&#039;city&#039;] // Specify the attributes you want to include from Airport model
+                }]
+            },
+            {
+                model: Ticket,
+                attributes: [&#039;seat_number&#039;],
+                include: [{
+                    model: Seat,
+                    attributes: [&#039;seat_class&#039;]
+                }]
+            }],
+            offset,
+            limit: limitData
+        });
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            bookings,
+            pagination: {
+                totalData: count,
+                totalPages,
+                pageNum,
+                limitData,
+            },
+            message: &#039;get All Bookings success&#039;
+        });
+    } catch (err) {
+        next(new ApiError(err.message, 400));
+    }
+};
+const getUserBooking = async (req, res, next) =&gt; {
+    try {
+        const { user_id } = req.user;
+        let { search, page, limit, date, until } = req.query;
+
+        if (!until) until = date
+        const whereClause = {};
+        if (search) {
+            whereClause[Op.or] = {
+                booking_code: { [Op.iLike]: `%${search}%` },
+                // booking_date: { [Op.iLike]: `%${date}%` } \
+            };
+        }
+        if (date) {
+            whereClause.booking_date = {
+                [Op.between]: [
+                    new Date(date + &#039;T00:00:00.000Z&#039;),
+                    new Date(until + &#039;T23:59:59.999Z&#039;)
+                ]
+            };
+        }
+        const pageNum = parseInt(page) || 1;
+        const limitData = parseInt(limit) || 10;
+        const offset = (pageNum - 1) * limitData;
+
+        whereClause.user_id = user_id;
+        let { count, rows: bookingData } = await Booking.findAndCountAll({
+            attributes: { exclude: [&#039;createdAt&#039;, &#039;updatedAt&#039;] },
+            where: whereClause,
+            include: [{
+                model: Flight,
+                attributes: { exclude: [&#039;airline_id&#039;, &#039;plane_type&#039;, &#039;seats_available&#039;, &#039;is_promo&#039;, &#039;is_available&#039;, &#039;updatedAt&#039;] },
+                include: [{
+                    model: Airport,
+                    as: &#039;departingAirport&#039;, // Alias defined in Flight model association
+                    attributes: [&#039;city&#039;] // Specify the attributes you want to include from Airport model
+                }, {
+                    model: Airport,
+                    as: &#039;arrivingAirport&#039;, // Alias defined in Flight model association
+                    attributes: [&#039;city&#039;] // Specify the attributes you want to include from Airport model
+                },
+                {
+                    model: Airline,
+                }]
+            },
+            {
+                model: Ticket,
+                attributes: [&#039;ticket_id&#039;, &#039;ticket_status&#039;, &#039;seat_number&#039;],
+                include: [{
+                    model: Seat,
+                    attributes: [&#039;seat_class&#039;]
+                },
+                {
+                    model: Passenger,
+                    attributes: [&#039;first_name&#039;, &#039;last_name&#039;, &#039;passenger_id&#039;, &#039;passenger_type&#039;]
+                }]
+            }],
+            offset,
+            limit: limitData,
+            order: [[&#039;booking_date&#039;, &#039;DESC&#039;]], // Correct format for ordering by booking_date ascending
+        });
+        if (!bookingData || bookingData.length === 0) return next(new apiError(&quot;Data booking not found&quot;, 404));
+        let bookings = bookingData.map(book =&gt; ({ ...book.dataValues }));
+
+        for (let i = 0; i &lt; bookings.length; i++) {
+            let seatClass, totalAdult = 0, totalChild = 0, totalBaby = 0
+            let tickets = bookings[i].Tickets;
+            for (let j = 0; j &lt; tickets.length; j++) {
+                seatClass = tickets[j].Seat.seat_class;
+                let passengerType = tickets[j].Passenger.passenger_type
+                const price = await Price.findOne({ where: { flight_id: bookings[i].flight_id, seat_class: seatClass } })
+                if (passengerType === &#039;adult&#039;) {
+                    bookings[i].adultPrice = price.price;
+                    totalAdult++
+                } else if (passengerType === &#039;child&#039;) {
+                    bookings[i].childPrice = price.price_for_child;
+                    totalChild++
+                } else if (passengerType === &#039;baby&#039;) {
+                    bookings[i].babyPrice = price.price_for_infant;
+                    totalBaby++
+                }
+                bookings[i].totalAdult = totalAdult
+                bookings[i].totalChild = totalChild
+                bookings[i].totalBaby = totalBaby
+            }
+        }
+        const totalPages = Math.floor(count / limitData);
+
+        console.log(&quot;Jumlah data booking&quot;, bookingData.length)
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: bookings,
+            pagination: {
+                totalData: count,
+                totalPages,
+                pageNum,
+                limitData,
+            },
+
+            message: &quot;data booking&quot;
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: &#039;Internal Server Error&#039; });
+    }
+
+}
+const getBookingById = async (req, res, next) =&gt; {
+    try {
+        const { user_id } = req.user;
+        const { id } = req.params;
+
+        const bookingData = await Booking.findOne({
+            attributes: { exclude: [&#039;updatedAt&#039;] },
+            where: { booking_id: id },
+            include: [{
+                model: Flight,
+                attributes: { exclude: [&#039;airline_id&#039;, &#039;plane_type&#039;, &#039;seats_available&#039;, &#039;is_promo&#039;, &#039;is_available&#039;, &#039;createdAt&#039;, &#039;updatedAt&#039;] },
+                include: [{
+                    model: Airport,
+                    as: &#039;departingAirport&#039;,
+                    attributes: [&#039;city&#039;]
+                }, {
+                    model: Airport,
+                    as: &#039;arrivingAirport&#039;,
+                    attributes: [&#039;city&#039;]
+                }, {
+                    model: Airline,
+                }]
+            },
+            {
+                model: Ticket,
+                attributes: [&#039;seat_number&#039;],
+                include: [{
+                    model: Seat,
+                    attributes: [&#039;seat_class&#039;]
+                }, {
+                    model: Passenger,
+                    attributes: [&#039;first_name&#039;, &#039;last_name&#039;, &#039;passenger_id&#039;, &#039;passenger_type&#039;]
+                }]
+            }]
+        });
+        let totalAdult = 0, totalChild = 0, totalBaby = 0
+        const priceData = await Price.findOne({ where: { flight_id: bookingData.flight_id, seat_class: bookingData.Tickets[0].Seat.seat_class } })
+        let booking = {
+            ...bookingData.dataValues
+        }
+        for (let i = 0; i &lt; booking.Tickets.length; i++) {
+            if (booking.Tickets[i].Passenger.passenger_type === &#039;adult&#039;) {
+                booking.adultPrice = priceData.price
+                totalAdult++
+            } else if (booking.Tickets[i].Passenger.passenger_type === &#039;child&#039;) {
+                booking.childPrice = priceData.price_for_child
+                totalChild++
+            } else if (booking.Tickets[i].Passenger.passenger_type === &#039;child&#039;) {
+                booking.babyPrice = priceData.price_for_infant
+                totalChild++
+            }
+        }
+        booking.totalAdult = totalAdult
+        booking.totalChild = totalChild
+        booking.totalBaby = totalBaby
+        //if booking doesnt exist
+        if (!booking) {
+            return next(new apiError(`Booking with ID: ${req.params.id} not found`, 404));
+        }
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: booking,
+        });
+    } catch (err) {
+        next(new apiError(err.message, 400));
+    }
+};
+
+const deleteBooking = async (req, res, next) =&gt; {
+    try {
+        const booking = await Booking.findByPk(req.params.id);
+
+        if (!booking) {
+            next(new apiError(`Booking with ID ${req.params.id} not found`, 404));
+        }
+
+        await Booking.destroy({
+            where: {
+                booking_id: req.params.id,
+            },
+        });
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: null,
+            message: &quot;Successfully deleted booking&quot;,
+        });
+    } catch (err) {
+        next(new apiError(err.message, 400));
+    }
+};
+
+const createBooking = async (req, res, next) =&gt; {
+    const {
+        booking_code,
+        user_id,
+        flight_id,
+        payment_id,
+        booking_date,
+        is_round_trip,
+        no_of_ticket,
+        total_price,
+    } = req.body;
+
+    const bookingId = uuid.v4();
+
+    //validate if flight not found
+    const flight = await Flight.findByPk(flight_id);
+    if (!flight) {
+        return next(new apiError(&quot;Flight not found&quot;, 404));
+    }
+
+    //validate if user not found
+    const user = await User.findByPk(user_id);
+    if (!user) {
+        return next(new apiError(&quot;User not found&quot;, 404));
+    }
+
+    //validate if payment not found
+    // const payment = await Payment.findByPk(payment_id);
+    // if (!payment) {
+    //     return next(new apiError(&quot;Payment not found&quot;, 404));
+    // }
+
+    try {
+        const newBooking = await Booking.create({
+            booking_id: bookingId,
+            booking_code,
+            user_id,
+            flight_id,
+            payment_id: null,
+            booking_date,
+            is_round_trip,
+            no_of_ticket,
+            status: &quot;pending&quot;,
+            total_price
+        });
+
+
+        res.status(201).json({
+            is_success: true,
+            code: 200,
+            data: {
+                newBooking
+            },
+        });
+    } catch (error) {
+        next(new apiError(error.message, 500));
+    }
+};
+
+const updateBooking = async (req, res, next) =&gt; {
+    const {
+        booking_code,
+        user_id,
+        flight_id,
+        payment_id,
+        booking_date,
+        is_round_trip,
+        status,
+        no_of_ticket,
+        total_price,
+    } = req.body;
+
+    try {
+
+        //validate if flight not found
+        const flight = await Flight.findByPk(flight_id);
+        if (!flight) {
+            return next(new apiError(&quot;Flight not found&quot;, 404));
+        }
+
+        //validate if user not found
+        const user = await User.findByPk(user_id);
+        if (!user) {
+            return next(new apiError(&quot;User not found&quot;, 404));
+        }
+
+        //validate if payment not found
+        // const payment = await Payment.findByPk(payment_id);
+        // if (!payment) {
+        //     return next(new apiError(&quot;Payment not found&quot;, 404));
+        // }
+
+
+        await Booking.update(
+            {
+                booking_code,
+                user_id,
+                flight_id,
+                payment_id: null,
+                booking_date,
+                is_round_trip,
+                no_of_ticket,
+                status,
+                total_price
+            },
+            {
+                where: {
+                    booking_id: req.params.id,
+                },
+            }
+        );
+
+        const updatedBooking = await Booking.findByPk(req.params.id);
+
+        res.status(200).json({
+            is_success: true,
+            code: 200,
+            data: updatedBooking,
+            message: &#039;Booking updated successfully&#039;
+        });
+    } catch (err) {
+        next(new apiError(err.message, 400));
+    }
+};
+module.exports = {
+    getAllBooking,
+    getBookingById,
+    deleteBooking,
+    createBooking,
+    updateBooking,
+    getUserBooking
+}</textarea>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p>.</p>
+  </div>
+</footer>
+
+<script type="text/html" id="complexity-popover-template">
+  <div class="complexity-notice">
+    Complexity : {{ cyclomatic }} <br>
+    Length : {{ halstead.length }} <br>
+    Difficulty : {{ halstead.difficulty.toFixed(2) }} <br>
+    Est # bugs : {{ halstead.bugs.toFixed(2) }}<br>
+  </div>
+</script>
+
+<script type="text/javascript" src="../../assets/scripts/bundles/core-bundle.js"></script>
+<script type="text/javascript" src="../../assets/scripts/bundles/codemirror.js"></script>
+<script type="text/javascript" src="../../assets/scripts/codemirror.markpopovertext.js"></script>
+<script type="text/javascript" src="report.js"></script>
+<script type="text/javascript" src="report.history.js"></script>
+<script type="text/javascript" src="../../assets/scripts/plato-file.js"></script>
+</body>
+</html>
